@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {gadgets} from './missions.js';
+import {makeElf,device} from './elf.js';
 const S=.01, UP=new THREE.Vector3(0,1,0), matCache=new Map();
 const cube = new THREE.BoxGeometry(1,1,1), ball=new THREE.SphereGeometry(1,16,12), cone=new THREE.ConeGeometry(1,1,16), cyl=new THREE.CylinderGeometry(1,1,1,16), torus=new THREE.TorusGeometry(1,.14,8,24);
 function mat(color,emissive=0){let key=color+':'+emissive;if(!matCache.has(key))matCache.set(key,new THREE.MeshStandardMaterial({color,roughness:.87,emissive:color,emissiveIntensity:emissive}));return matCache.get(key)}
@@ -58,16 +58,6 @@ function furniture(scene,o){
  if(o.t==='gift'){for(let i=0;i<6;i++)present(g,(i%3-1)*w*.3,(Math.floor(i/3)-.5)*d*.48,Math.min(w*.27,d*.42),['#b9514d','#438d83','#d6b26a'][i%3],i%2?'#dfb86f':'#8fe0ab');return}
  box(g,'#8b7058',0,.3,0,w,.6,d)
 }
-function elf(p,scene){
- let g=group(scene),c=p.dark,accent=p.color,skin=p.skin;
- sphere(g,c,0,.29,0,.17,.23,.12);box(g,'#263942',0,.25,0,.27,.065,.24);box(g,'#edc97a',0,.25,-.13,.064,.055,.025);
- for(let x of [-1,1]){sphere(g,'#263942',x*.085,.085,-.035,.09,.088,.13);sphere(g,accent,x*.177,.29,0,.062,.15,.066);sphere(g,'#302d36',x*.18,.18,-.01,.067,.07,.065)}
- sphere(g,skin,0,.54,-.01,.163,.168,.145);
- for(let x of [-1,1]){let ear=con(g,skin,x*.171,.55,.005,.075,.13,.07);ear.rotation.z=-x*1.05;sphere(g,'#f1ead1',x*.056,.55,-.138,.041,.038,.018);sphere(g,'#263137',x*.056,.55,-.154,.019,.025,.009)}
- sphere(g,skin,0,.506,-.153,.041,.035,.045);
- let hat=con(g,accent,0,.755,.018,.18,.26,.16);hat.rotation.x=-.09;cylinder(g,c,0,.633,.005,.187,.07,.166);sphere(g,accent,0,.89,.03,.045,.045,.045);
- let pack=box(g,'#43515a',0,.33,.13,.21,.22,.095);sphere(g,'#ffca71',0,.36,.19,.035,.035,.015,.5);return g
-}
 function petMesh(p,scene){
  let g=group(scene),dog=p.t==='dog',c=dog?'#b98553':'#617d82';
  sphere(g,c,0,.27,.04,.20,.20,.32);sphere(g,dog?'#cfaa72':'#83a0a1',0,.42,-.25,.19,.18,.19);sphere(g,dog?'#e8c398':'#9cbabc',0,.35,-.39,.14,.085,.085);sphere(g,'#283138',0,.38,-.456,.045,.035,.025);
@@ -84,9 +74,11 @@ function label(text,color='#ffe4a3'){
 }
 export class Scene {
  constructor(canvas,game){
-  this.canvas=canvas;this.game=game;this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.3;this.renderer.setScissorTest(true);
+  this.canvas=canvas;this.game=game;this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.08;this.renderer.setScissorTest(true);
   this.scene=new THREE.Scene();this.scene.background=new THREE.Color('#172e3b');this.scene.fog=new THREE.FogExp2('#1c3641',.040);
-  this.scene.add(new THREE.HemisphereLight('#c3e0ed','#ae7f64',1.5));let sun=new THREE.DirectionalLight('#ffe0b5',1.55);sun.position.set(4,8,-2);this.scene.add(sun);
+  this.scene.add(new THREE.HemisphereLight('#c3e0ed','#885f58',1.15));let sun=new THREE.DirectionalLight('#ffe0b5',1.55);sun.position.set(4,8,-2);this.scene.add(sun);
+  const rim=new THREE.DirectionalLight('#95ceff',1.02);
+  rim.position.set(-4,3,4);this.scene.add(rim);
   let m=game.m,wood=texture('wood'),tile=texture('tile');
   // A patterned ceiling closes each house into a warmly lit interior.
   box(this.scene,'#9b9690',m.w*S/2,2.51,m.h*S/2,(m.w-44)*S,.11,(m.h-44)*S);
@@ -142,20 +134,32 @@ export class Scene {
    let pole=box(g,'#8b7d5a',0,.15,0,.055,.25,.055);let sign=label(t.name);sign.position.y=.99;g.add(sign);
    return {g,gem,sign,ring,pole}
   });
-  this.elves=game.players.map(p=>{let m=elf(p,this.scene);mergeStatic(m);return m});this.pets=game.pets.map(p=>{let m=petMesh(p,this.scene);mergeStatic(m);return m});this.decoyMeshes=[];
+  this.rigs=game.players.map(p=>makeElf(this.scene,p));
+  this.elves=this.rigs.map(r=>r.root);
+  const canvasShadow=document.createElement('canvas');
+  canvasShadow.width=canvasShadow.height=64;
+  const ctx=canvasShadow.getContext('2d'),fade=ctx.createRadialGradient(32,32,0,32,32,32);
+  fade.addColorStop(0,'rgba(18,6,16,.69)');fade.addColorStop(1,'rgba(18,6,16,0)');
+  ctx.fillStyle=fade;ctx.fillRect(0,0,64,64);
+  this.shadow=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvasShadow),transparent:true,depthWrite:false});
+  this.elves.forEach(m=>mesh(m,cube,this.shadow,0,.023,0,.69,.001,.56));
+  this.steps=game.players.map(()=>[0,1].map(i=>new Audio(import.meta.env.BASE_URL+'boot-'+i+'.wav')));
+  game.onStep=(i,foot)=>{
+   const sound=this.steps[i][foot];
+   sound.volume=.47/Math.sqrt(game.players.length);
+   sound.currentTime=0;
+   sound.play().catch(()=>{});
+  };
+  this.pets=game.pets.map(p=>{let m=petMesh(p,this.scene);mergeStatic(m);return m});this.decoyMeshes=[];
   this.cameras=game.players.map(()=>{let cam=new THREE.PerspectiveCamera(70,1,.025,60);this.scene.add(cam);return cam});
-  this.tools=this.cameras.map(cam=>{
-   let g=group(cam,.30,-.30,-.55);g.scale.setScalar(.70);
-   sphere(g,'#304b4e',-.06,-.08,.09,.09,.10,.13);box(g,'#3c6466',0,0,0,.13,.16,.17);box(g,'#cda65f',0,.083,0,.14,.035,.17);
-   let orb=sphere(g,'#a5e6d4',0,.13,0,.072,.07,.07,.7);return {g,orb}
-  })
+  this.tools=this.cameras.map((cam,i)=>device(cam,game.players[i],true));
  }
  resize(){let w=this.canvas.clientWidth,h=this.canvas.clientHeight;if(this.w!==w||this.h!==h){this.w=w;this.h=h;this.renderer.setSize(w,h,false)}}
  render(){
   this.resize();let {w,h}=this;if(!w||!h)return;let g=this.game,t=g.tick;
   this.taskMeshes.forEach((m,i)=>{let task=g.tasks[i];m.g.visible=!task.done;m.gem.position.y=.60+Math.sin(t*2.1+i)*.08;m.gem.rotation.y=t*1.4;m.ring.material=mat(task.active?'#a4f3d3':'#f5ca76',.8)});
   this.exit.visible=g.ready();
-  g.players.forEach((p,i)=>{let m=this.elves[i];m.position.set(p.x*S,Math.sin(t*9+i)*p.walk*.018,p.y*S);m.rotation.y=-p.yaw;m.scale.y=p.crouch?.72:1; m.visible=true});
+  this.rigs.forEach(r=>r.update(t));
   g.pets.forEach((p,i)=>{let m=this.pets[i];m.position.set(p.x*S,Math.sin(t*8+i)*.025,p.y*S);m.rotation.y=-p.yaw});
   while(this.decoyMeshes.length<g.decoys.length){let m=group(this.scene);sphere(m,'#ffcc68',0,.10,0,.10,.10,.10,.85);this.decoyMeshes.push(m)}
   this.decoyMeshes.forEach((m,i)=>{let d=g.decoys[i];m.visible=!!d;if(d)m.position.set(d.x*S,0,d.y*S)});
@@ -163,20 +167,24 @@ export class Scene {
   this.renderer.setScissor(0,0,w,h);this.renderer.setViewport(0,0,w,h);this.renderer.clear();
   g.players.forEach((p,i)=>{
    let cam=this.cameras[i],cx=(i%cols)*sw,cy=h-(Math.floor(i/cols)+1)*sh;
-   let base=new THREE.Vector3(p.x*S,(p.crouch?.39:.61),p.y*S),look=new THREE.Vector3(Math.sin(p.yaw)*Math.cos(p.pitch),Math.sin(p.pitch),-Math.cos(p.yaw)*Math.cos(p.pitch));
+   let base=new THREE.Vector3(p.x*S,(.69-.20*p.duck),p.y*S),look=new THREE.Vector3(Math.sin(p.yaw)*Math.cos(p.pitch),Math.sin(p.pitch),-Math.cos(p.yaw)*Math.cos(p.pitch));
    let cameraPos=base.clone();this.elves.forEach((m,j)=>{m.visible=j===i?p.view:Math.hypot(g.players[j].x-p.x,g.players[j].y-p.y)>68});
    if(p.view){
-    let back=1.48,side=.42;while(back>.2&&g.blocked((base.x-Math.sin(p.yaw)*back+Math.cos(p.yaw)*side)/S,(base.z+Math.cos(p.yaw)*back+Math.sin(p.yaw)*side)/S,6)){back-=.12;side*=.8}
-    cameraPos.x-=Math.sin(p.yaw)*back-Math.cos(p.yaw)*side;cameraPos.z+=Math.cos(p.yaw)*back+Math.sin(p.yaw)*side;cameraPos.y+=.58;
+    let back=1.72,side=.48;while(back>.2&&g.blocked((base.x-Math.sin(p.yaw)*back+Math.cos(p.yaw)*side)/S,(base.z+Math.cos(p.yaw)*back+Math.sin(p.yaw)*side)/S,6)){back-=.12;side*=.8}
+    cameraPos.x-=Math.sin(p.yaw)*back-Math.cos(p.yaw)*side;cameraPos.z+=Math.cos(p.yaw)*back+Math.sin(p.yaw)*side;cameraPos.y+=.48;
+    // Reserve space for the boots even when the chase camera meets a wall.
+    const tilt=Math.max(.19,Math.atan2(cameraPos.y,back)-.48);
+    look.y-=Math.tan(tilt)*(3+back)/3-.16;
+    this.elves[i].visible=back>.72;
    }
    cam.position.copy(cameraPos);cam.lookAt(base.clone().addScaledVector(look,3));cam.aspect=sw/sh;cam.fov=p.view?67:73;cam.updateProjectionMatrix();
-   this.tools.forEach((tool,j)=>tool.g.visible=i===j&&!p.view);
-   this.tools[i].orb.material=mat(gadgets[p.selected].color,.6);
-   this.tools[i].g.position.y=-.30+Math.sin(t*9)*p.walk*.01;
+   this.tools.forEach((tool,j)=>tool.root.visible=i===j&&!p.view);
+   this.tools[i].update(t);
+   this.tools[i].root.position.x*=Math.min(1,cam.aspect/1.1);
    this.taskMeshes.forEach(m=>{m.sign.material.depthTest=p.reveal<=0;m.sign.renderOrder=p.reveal>0?20:0});
    this.renderer.setViewport(cx,cy,sw,sh);this.renderer.setScissor(cx,cy,sw,sh);this.renderer.render(this.scene,cam);
    this.elves.forEach(m=>m.visible=true);
   });
  }
- destroy(){this.renderer.dispose();this.scene.traverse(o=>{if(o.isSprite)o.material.map?.dispose();if(o.userData.merged)o.geometry.dispose()});this.scene.clear()}
+ destroy(){this.game.onStep=null;this.steps.flat().forEach(s=>s.pause());this.shadow.map.dispose();this.shadow.dispose();this.renderer.dispose();this.scene.traverse(o=>{if(o.isSprite)o.material.map?.dispose();if(o.userData.merged)o.geometry.dispose()});this.scene.clear()}
 }

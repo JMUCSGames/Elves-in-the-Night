@@ -3,7 +3,7 @@ const clamp=(x,l,h)=>Math.max(l,Math.min(h,x)), dist=(a,b)=>Math.hypot(a.x-b.x,a
 export class Game {
  constructor(mission,count){
   this.m=mission;this.time=mission.time;this.alert=0;this.status='playing';this.tick=0;this.solid=solids(mission);this.training=!!mission.training;this.tasks=(this.training?mission.tasks.slice(0,count):mission.tasks).map(t=>({...t,progress:0,done:false,active:false}));
-  this.players=Array.from({length:count},(_,i)=>({i,x:mission.spawn[0]+(i%2)*42,y:mission.spawn[1]+Math.floor(i/2)*42,yaw:0,pitch:0,view:false,crouch:false,selected:i%4,energy:100,hush:0,veil:0,reveal:0,prev:{},message:'',messageTime:0,walk:0,seen:false,near:null,exit:false,step:0,stepProgress:0,mark:null,...elves[i]}));
+  this.players=Array.from({length:count},(_,i)=>({i,x:mission.spawn[0]+(i%2)*42,y:mission.spawn[1]+Math.floor(i/2)*42,yaw:0,pitch:0,view:true,stride:0,gait:0,duck:0,fire:-1,forward:0,side:0,crouch:false,selected:i%4,energy:100,hush:0,veil:0,reveal:0,prev:{},message:'',messageTime:0,walk:0,seen:false,near:null,exit:false,step:0,stepProgress:0,mark:null,...elves[i]}));
   this.pets=mission.pets.map(p=>({...p,index:1,yaw:0,path:[],repath:0,target:null}));this.decoys=[];this.paused=false;this.reason='';this.elapsed=0;
  }
  blocked(x,y,r=15){
@@ -65,12 +65,26 @@ export class Game {
    p.pitch=clamp(p.pitch-input.pitch*dt*1.6-(input.mouseY||0)*.002,.72*-1,.72);
    p.energy=clamp(p.energy+dt*5,0,100);p.hush=Math.max(0,p.hush-dt);p.veil=Math.max(0,p.veil-dt);p.reveal=Math.max(0,p.reveal-dt);p.messageTime-=dt;
    let speed=p.crouch?82:150,dx=(Math.cos(p.yaw)*input.x-Math.sin(p.yaw)*input.y)*speed*dt,dy=(Math.sin(p.yaw)*input.x+Math.cos(p.yaw)*input.y)*speed*dt;
-   this.move(p,dx,dy,14);p.walk=Math.hypot(input.x,input.y);p.seen=false;
+   const x0=p.x,y0=p.y;
+   this.move(p,dx,dy,14);
+   const mx=p.x-x0,my=p.y-y0,distance=Math.hypot(mx,my);
+   p.walk=distance/(speed*dt||1);
+   const blend=1-Math.exp(-16*dt);
+   p.gait+=(p.walk-p.gait)*blend;
+   p.duck+=(Number(!!p.crouch)-p.duck)*blend;
+   if(distance){
+    p.forward=(mx*Math.sin(p.yaw)-my*Math.cos(p.yaw))/distance;
+    p.side=(mx*Math.cos(p.yaw)+my*Math.sin(p.yaw))/distance;
+    const before=Math.floor(p.stride);
+    p.stride+=distance/(p.crouch?29:42);
+    if(Math.floor(p.stride)!==before&&!p.crouch&&!p.hush)this.onStep?.(p.i,Math.floor(p.stride)%2);
+   }
+   p.seen=false;
    if(pressed('gadget')){
     let id=gadgets[p.selected].id;
     if(p.energy<35)this.msg(p,'Gadget charging…');
     else{
-     p.energy-=35;did[p.i].gadget=true;
+     p.fire=this.tick;p.energy-=35;did[p.i].gadget=true;
      if(id==='hush'){for(let other of this.players)if(dist(p,other)<180)other.hush=7;this.msg(p,'Hush cloud active')}
      if(id==='lure'){
       let x=p.x+Math.sin(p.yaw)*140,y=p.y-Math.cos(p.yaw)*140;

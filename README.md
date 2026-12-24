@@ -40,6 +40,18 @@ For a Logitech F310, use XInput mode (the rear switch set to **X**). Connect you
 | RB | Toggle first-person / over-the-shoulder |
 | Start | Deploy / pause |
 
+In menus (title screen, pause, results and the Controls panel):
+
+| Control | Action |
+|---|---|
+| D-pad or left stick | Navigate |
+| A | Select; on a player's input menu, switch to the next input |
+| B | Back / resume |
+| Y | Open or close the Controls panel |
+| Right stick | Scroll a panel |
+
+Fullscreen needs a mouse or keyboard, because browsers do not accept a gamepad press for it.
+
 Keyboard controls are also listed in the game's Controls panel. Player 1: WASD, mouse or Z/C, E interact, Q gadget, R cycle, Shift crouch, V toggle camera, Escape pause.
 
 ## Source structure
@@ -49,6 +61,7 @@ Keyboard controls are also listed in the game's Controls panel. Player 1: WASD, 
 - `src/scene.js`: 3D environment, character models and independent camera rendering
 - `src/missions.js`: mission layouts and game data
 - `src/input.js`: keyboard and controller mappings
+- `src/menuPad.js`: gamepad menu navigation
 - `src/style.css`: visual design
 - `public/hero.png`: original illustrated key art
 
