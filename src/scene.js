@@ -154,7 +154,7 @@ export class Scene {
  render(){
   this.resize();let {w,h}=this;if(!w||!h)return;let g=this.game,t=g.tick;
   this.taskMeshes.forEach((m,i)=>{let task=g.tasks[i];m.g.visible=!task.done;m.gem.position.y=.60+Math.sin(t*2.1+i)*.08;m.gem.rotation.y=t*1.4;m.ring.material=mat(task.active?'#a4f3d3':'#f5ca76',.8)});
-  this.exit.visible=g.tasks.every(t=>t.done);
+  this.exit.visible=g.ready();
   g.players.forEach((p,i)=>{let m=this.elves[i];m.position.set(p.x*S,Math.sin(t*9+i)*p.walk*.018,p.y*S);m.rotation.y=-p.yaw;m.scale.y=p.crouch?.72:1; m.visible=true});
   g.pets.forEach((p,i)=>{let m=this.pets[i];m.position.set(p.x*S,Math.sin(t*8+i)*.025,p.y*S);m.rotation.y=-p.yaw});
   while(this.decoyMeshes.length<g.decoys.length){let m=group(this.scene);sphere(m,'#ffcc68',0,.10,0,.10,.10,.10,.85);this.decoyMeshes.push(m)}

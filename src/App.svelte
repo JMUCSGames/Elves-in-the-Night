@@ -1,14 +1,24 @@
 <script>
  import {onMount,tick} from 'svelte';
- import {missions,elves,gadgets} from './missions.js';
+ import {missions,elves,gadgets,trainingIndex,trainingSteps} from './missions.js';
  import {Game} from './game.js';
  import {Scene} from './scene.js';
- import {pads,readInput} from './input.js';
+ import {pads,readInput,labelsFor} from './input.js';
  let screen=$state('lobby'), count=$state(1), missionIndex=$state(0), controllerIds=$state([]), controllers=$state([]), game=$state(null), snap=$state(null), canvas=$state(), paused=$state(false), showControls=$state(false), error=$state(''), full=$state(false), cleared=$state([]), controllerMode=$state('auto');
  let engine,renderer,raf,keys=new Set(),last=0,uiLast=0,padLast={},mouseX=0,mouseY=0,pressedDrag=false;
  const mission=$derived(missions[missionIndex]);
  const counts=[1,2,3,4];
- function fmt(sec){sec=Math.ceil(sec);return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
+ // Training is stored last but listed first.
+ const menu=[trainingIndex,...missions.map((_,i)=>i).filter(i=>i!==trainingIndex)];
+ const houses=missions.length-1;
+ const nextMission=$derived(mission.training?0:missionIndex+1<houses?missionIndex+1:null);
+ const labels=i=>labelsFor(i,controllerIds[i]!==undefined);
+ function holdText(p){
+  if(p.near.active)return 'Working… keep holding';
+  if(p.acting&&p.near.t==='sync')return 'Waiting for a second elf';
+  return 'Not done yet — hold '+labels(p.i).act;
+ }
+ function fmt(sec){if(!Number.isFinite(sec))return '∞';sec=Math.ceil(sec);return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
  function getPadFor(i,live){let id=controllerIds[i];return live.find(p=>p.index===id)}
  function updatePads(live){
   let info=live.map(p=>({index:p.index,id:p.id,mapping:p.mapping}));
@@ -77,11 +87,11 @@
    <div class="tags"><span>1–4 LOCAL CO-OP</span><span>3D STEALTH</span><span>CONTROLLER READY</span></div>
   </section>
   <section class="command">
-   <div class="section-head"><div><div class="eyebrow muted">THE MISSION</div><h2>Choose a house</h2></div><div class="clear-count">{cleared.length} / 3 cleared</div></div>
+   <div class="section-head"><div><div class="eyebrow muted">THE MISSION</div><h2>Choose a house</h2></div><div class="clear-count">{cleared.filter(i=>i!==trainingIndex).length} / {houses} cleared</div></div>
    <div class="mission-cards">
-    {#each missions as m,i}
+    {#each menu as i}{@const m=missions[i]}
      <button class:chosen={missionIndex===i} class="mission-card" onclick={()=>missionIndex=i}>
-      <span class="mission-symbol">{['⌂','✳','♜'][i]}</span><span class="mission-info"><strong>{m.title}</strong><small>{m.difficulty} · {m.tasks.length} objectives</small></span><span class="check">{cleared.includes(i)?'✓':missionIndex===i?'●':'○'}</span>
+      <span class="mission-symbol">{['⌂','✳','♜','✎'][i]}</span><span class="mission-info"><strong>{m.title}</strong><small>{m.difficulty} · {m.training?trainingSteps.length+' controls to learn':m.tasks.length+' objectives'}</small></span><span class="check">{cleared.includes(i)?'✓':missionIndex===i?'●':'○'}</span>
      </button>
     {/each}
    </div>
@@ -104,7 +114,7 @@
  <main class="game-shell">
   <header class="game-top">
    <div class="game-title"><div class="brand-mark mini">✦</div><div><strong>{mission.title}</strong><small>{mission.subtitle}</small></div></div>
-   <div class="global-stats"><div class="stat"><small>OBJECTIVES</small><strong>{snap?.completed??0}<span>/{snap?.total??0}</span></strong></div><div class="stat"><small>TIME LEFT</small><strong class:urgent={snap?.time<45}>{fmt(snap?.time??0)}</strong></div><div class="alert-stat"><small>HOUSEHOLD ALERT <b>{Math.round(snap?.alert??0)}%</b></small><div class="alert-meter"><div style:width={(snap?.alert??0)+'%'} class:danger={snap?.alert>65}></div></div></div></div>
+   <div class="global-stats"><div class="stat"><small>{mission.training?'CONTROLS':'OBJECTIVES'}</small><strong>{snap?.completed??0}<span>/{snap?.total??0}</span></strong></div><div class="stat"><small>TIME LEFT</small><strong class:urgent={snap?.time<45}>{fmt(snap?.time??0)}</strong></div><div class="alert-stat"><small>HOUSEHOLD ALERT <b>{Math.round(snap?.alert??0)}%</b></small><div class="alert-meter"><div style:width={(snap?.alert??0)+'%'} class:danger={snap?.alert>65}></div></div></div></div>
    <div class="game-buttons"><button class="ghost" onclick={openControls} aria-label="Controls">⌘</button><button class="ghost" onclick={fullscreen} aria-label="Toggle fullscreen">{full?'⤡':'⤢'}</button><button class="ghost" onclick={togglePause}>Ⅱ <span class="pause-word">Pause</span></button></div>
   </header>
   <div class="game-area" style:--cols={count===1?1:2} style:--rows={count<=2?1:2}>
@@ -125,23 +135,35 @@
        {#each snap.petPositions as pet}<div class="map-pet" style:left={pet.x/mission.w*100+'%'} style:top={pet.y/mission.h*100+'%'}></div>{/each}
       </div><div class="map-key">✦ Objective <span>• Pet</span></div></div>
       {#if p.seen}<div class="spotted">! SPOTTED — BREAK LINE OF SIGHT</div>{/if}
+      {#if mission.training}{@const step=trainingSteps[p.step]}
+       <div class="lesson" aria-live="polite">
+        {#if step}<small>TRAINING {p.step+1} / {trainingSteps.length}</small><strong>{step.title}</strong><b>{labels(i)[step.id]}</b><p>{step.text}</p><div class="lesson-meter"><span style:width={p.stepProgress*100+'%'}></span></div>
+        {:else}<small>TRAINING COMPLETE</small><strong>{snap.all?'Head to extraction':'Nice work!'}</strong><p>{snap.all?'Step into the green ring to finish.':'Waiting for the rest of the crew.'}</p>{/if}
+       </div>
+      {/if}
+      {#if p.near&&(p.acting||p.near.progress>0)}
+       <div class="hold" class:working={p.near.active} role="progressbar" aria-label={p.near.name} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(p.near.progress/p.near.seconds*100)}>
+        <svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="34"/><circle class="fill" cx="40" cy="40" r="34" pathLength="100" stroke-dasharray={p.near.progress/p.near.seconds*100+' 100'}/></svg>
+        <span>{holdText(p)}</span>
+       </div>
+      {/if}
       {#if !p.view}<div class="reticle">+</div>{/if}
       <div class="player-bottom">
        <div class="mission-prompt">
         {#if p.message}<div class="toast">{p.message}</div>{/if}
-        {#if p.near&&!snap.all}<div class="interaction"><b>{controllerIds[i]!==undefined?'A':i===0?'E':i===1?'Enter':i===2?'U':'Num 0'}</b><div><strong>{p.near.name}</strong><small>{p.near.t==='sync'&&count>1?'Hold together — 2 elves required':'Hold to complete'} · {Math.round(p.near.progress/p.near.seconds*100)}%</small></div></div>
+        {#if p.near&&!snap.all}<div class="interaction"><b>{labels(i).act}</b><div><strong>{p.near.name}</strong><small>{p.near.t==='sync'&&count>1?'Hold together — 2 elves required':'Hold to complete'}</small></div></div>
         {:else if snap.all}<div class="objective-hint">{p.exit?'Ready! Waiting for crew…':'◉ Return to extraction'}</div>
-        {:else}<div class="objective-hint">{p.crouch?'◒ Crouching':'Locate the golden objective markers'}</div>{/if}
+        {:else}<div class="objective-hint">{p.crouch?'◒ Crouching':mission.training?'Follow the training card':'Locate the golden objective markers'}</div>{/if}
        </div>
        <div class="gadget-hud"><div class="gadget-icon" style:color={gadgets[p.selected].color}>{gadgets[p.selected].icon}</div><div class="gadget-info"><strong>{gadgets[p.selected].name}</strong><div class="energy"><span style:width={p.energy+'%'} style:background={gadgets[p.selected].color}></span></div><small>{controllerIds[i]!==undefined?'B use · X cycle':['Q use · R cycle','/ use · ; cycle','O use · P cycle','Num 1 · Num 2'][i]}</small></div></div>
       </div>
       {#if p.veil||p.hush||p.reveal}<div class="effects">{p.veil?'❄ Hidden ':''}{p.hush?'✦ Silenced ':''}{p.reveal?'✧ Scanning':''}</div>{/if}
      </div>
     {/each}
-    {#if count===3}<div class="team-panel"><span>✦</span><h2>Mission board</h2>{#each snap?.tasks??[] as task}<div class:done={task.done}>{task.done?'✓':'○'} {task.name}</div>{/each}<p>{snap?.all?'Return to extraction together.':'Stay quiet. Keep the household asleep.'}</p></div>{/if}
+    {#if count===3}<div class="team-panel"><span>✦</span><h2>Mission board</h2>{#each mission.training?[]:snap?.tasks??[] as task}<div class:done={task.done}>{task.done?'✓':'○'} {task.name}</div>{/each}<p>{snap?.all?'Return to extraction together.':'Stay quiet. Keep the household asleep.'}</p></div>{/if}
    </div>
   </div>
-  <footer class="game-footer"><span>✦ {snap?.all?'All objectives complete! Rendezvous at extraction.':(snap?.tasks.filter(t=>!t.done).map(t=>t.name).join(' · ')??'')}</span><span>Click game to aim · V / RB camera</span></footer>
+  <footer class="game-footer"><span>✦ {snap?.all?mission.training?'Training complete! Head to extraction.':'All objectives complete! Rendezvous at extraction.':mission.training?'Try each control to move on.':(snap?.tasks.filter(t=>!t.done).map(t=>t.name).join(' · ')??'')}</span><span>Click game to aim · V / RB camera</span></footer>
  </main>
 {/if}
 
@@ -155,5 +177,5 @@
  <div class="modal-shade"><section class="modal compact"><div class="eyebrow">FIELD OPERATIONS</div><h2>Mission paused</h2><button class="launch wide" onclick={togglePause}>RESUME MISSION</button><button class="secondary" onclick={openControls}>Controls & gadgets</button><button class="secondary" onclick={restart}>Restart mission</button><button class="secondary" onclick={leave}>Return to briefing</button></section></div>
 {/if}
 {#if screen==='playing'&&snap&&snap.status!=='playing'}
- <div class="modal-shade"><section class="modal compact result"><div class="result-symbol">{snap.status==='won'?'✦':'☾'}</div><div class="eyebrow">{snap.status==='won'?'MISSION ACCOMPLISHED':'MISSION INCOMPLETE'}</div><h2>{snap.reason}</h2><p>{snap.status==='won'?'The house is ready. You left no trace — except a little magic.':'Regroup and try a quieter approach. Use gadgets to avoid the roaming pets.'}</p><div class="result-stats"><div><strong>{snap.completed}/{snap.total}</strong><small>OBJECTIVES</small></div><div><strong>{fmt(snap.elapsed)}</strong><small>TIME USED</small></div></div>{#if snap.status==='won'&&missionIndex<missions.length-1}<button class="launch wide" onclick={()=>{renderer?.destroy();renderer=null;screen='lobby';launch(missionIndex+1)}}>NEXT MISSION</button>{:else}<button class="launch wide" onclick={restart}>PLAY AGAIN</button>{/if}<button class="secondary" onclick={leave}>Return to briefing</button></section></div>
+ <div class="modal-shade"><section class="modal compact result"><div class="result-symbol">{snap.status==='won'?'✦':'☾'}</div><div class="eyebrow">{mission.training?'TRAINING COMPLETE':snap.status==='won'?'MISSION ACCOMPLISHED':'MISSION INCOMPLETE'}</div><h2>{snap.reason}</h2><p>{mission.training?'You’ve used every control. A real house has pets, a clock and sleeping people.':snap.status==='won'?'The house is ready. You left no trace — except a little magic.':'Regroup and try a quieter approach. Use gadgets to avoid the roaming pets.'}</p><div class="result-stats"><div><strong>{snap.completed}/{snap.total}</strong><small>{mission.training?'CONTROLS':'OBJECTIVES'}</small></div><div><strong>{fmt(snap.elapsed)}</strong><small>TIME USED</small></div></div>{#if snap.status==='won'&&nextMission!==null}<button class="launch wide" onclick={()=>{renderer?.destroy();renderer=null;screen='lobby';launch(nextMission)}}>{mission.training?'START FIRST MISSION':'NEXT MISSION'}</button>{:else}<button class="launch wide" onclick={restart}>PLAY AGAIN</button>{/if}<button class="secondary" onclick={leave}>Return to briefing</button></section></div>
 {/if}

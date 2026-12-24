@@ -4,6 +4,15 @@ const maps=[
  {up:'KeyI',down:'KeyK',left:'KeyJ',right:'KeyL',turnL:'KeyN',turnR:'KeyM',act:'KeyU',gadget:'KeyO',cycle:'KeyP',crouch:'KeyH',view:'KeyB'},
  {up:'Numpad8',down:'Numpad5',left:'Numpad4',right:'Numpad6',turnL:'Numpad7',turnR:'Numpad9',act:'Numpad0',gadget:'Numpad1',cycle:'Numpad2',crouch:'Numpad3',view:'NumpadDecimal'}
 ];
+// Button names shown to players, in the same order as the maps above.
+const keyLabels=[
+ {move:'W A S D',look:'Mouse or Z / C',act:'E',gadget:'Q',cycle:'R',crouch:'Left Shift',view:'V'},
+ {move:'Arrow keys',look:', / .',act:'Enter',gadget:'/',cycle:';',crouch:'Right Shift',view:"'"},
+ {move:'I J K L',look:'N / M',act:'U',gadget:'O',cycle:'P',crouch:'H',view:'B'},
+ {move:'Num 8 4 5 6',look:'Num 7 / 9',act:'Num 0',gadget:'Num 1',cycle:'Num 2',crouch:'Num 3',view:'Num .'}
+];
+const padLabels={move:'Left stick',look:'Right stick',act:'A',gadget:'B',cycle:'X',crouch:'Y or LB',view:'RB'};
+export const labelsFor=(i,pad)=>pad?padLabels:keyLabels[i];
 export function pads(){try{return Array.from(navigator.getGamepads?.()||[]).filter(Boolean)}catch{return[]}}
 const dz=v=>Math.abs(v||0)<.18?0:Math.sign(v)*(Math.abs(v)-.18)/.82;
 export function readInput(i,keys,pad){

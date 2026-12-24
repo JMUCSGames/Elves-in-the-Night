@@ -21,6 +21,10 @@ npm run build
 
 Deploy the contents of `dist/` on a static HTTP(S) web server. Gamepad support may require HTTPS or localhost. No server-side application, API keys, or account is needed to play.
 
+## Training
+
+**Elf Academy** is the first entry in the mission list. Each player must use every control, one at a time, before the exit opens. There are no pets and no time limit. Steps are defined in `trainingSteps` in `src/missions.js`.
+
 ## Gamepad
 
 For a Logitech F310, use XInput mode (the rear switch set to **X**). Connect your controller and press a button so the browser detects it. Assign each controller to a player in the lobby.

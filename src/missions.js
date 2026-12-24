@@ -30,6 +30,23 @@ export const missions=[
  walls:[rect(505,45,13,160),rect(505,285,13,220),rect(968,45,14,213),rect(968,344,14,161),rect(45,505,200,14),rect(325,505,375,14),rect(780,505,405,14),rect(1265,505,200,14),rect(445,519,15,190),rect(445,790,15,195),rect(960,519,14,240),rect(960,839,14,146)],
  furniture:[rect(75,70,390,45,'shelf'),rect(75,160,70,150,'shelf'),rect(320,320,132,75,'sofa'),rect(575,75,135,56,'fireplace'),rect(810,75,105,102,'tree'),rect(567,350,225,76,'sofa'),rect(814,280,110,72,'table'),rect(1008,70,430,56,'counter'),rect(1370,150,66,180,'counter'),rect(1130,280,170,90,'table'),rect(70,550,160,47,'bench'),rect(280,810,112,90,'gift'),rect(495,555,150,66,'table'),rect(730,580,183,74,'sofa'),rect(540,825,175,75,'gift'),rect(1030,550,370,54,'shelf'),rect(1040,770,124,79,'bed'),rect(1350,820,90,120,'tree')],
  tasks:[task('chimney',733,118,'Check the chimney','Clear the main fireplace.','chimney'),task('tree',775,144,'Prep the fir','Clear the landing space.','tree'),task('cookies',1300,375,'Inspect the treats','Confirm all snacks are ready.','cookie'),task('ribbon',357,760,'Lay the entry marker','Place the entry ribbon.','ribbon'),task('signal',810,870,'Place roof reflector','Establish a chimney approach.','ribbon'),task('beacon',1275,735,'Sync the star beacon','Charge the final signal together.','sync',3.5)],
- pets:[{x:230,y:200,t:'cat',route:[[230,230],[420,230],[575,260],[900,260],[905,455],[620,455],[390,455],[180,455]]},{x:1180,y:220,t:'dog',route:[[1180,220],[1020,300],[1020,455],[1420,455],[1420,670],[1190,670],[1010,670],[1010,805],[930,800]]},{x:590,y:730,t:'cat',route:[[590,730],[840,730],[920,920],[510,940],[510,750],[400,750],[100,750],[100,640],[300,640]]}]}
+ pets:[{x:230,y:200,t:'cat',route:[[230,230],[420,230],[575,260],[900,260],[905,455],[620,455],[390,455],[180,455]]},{x:1180,y:220,t:'dog',route:[[1180,220],[1020,300],[1020,455],[1420,455],[1420,670],[1190,670],[1010,670],[1010,805],[930,800]]},{x:590,y:730,t:'cat',route:[[590,730],[840,730],[920,920],[510,940],[510,750],[400,750],[100,750],[100,640],[300,640]]}]},
+ // Training stays last so saved clear indexes for the houses keep their meaning. One practice marker per elf.
+ {title:'Elf Academy',subtitle:'Basic Training',brief:'New to the night shift? Practice every control in an empty workshop. No pets, no clock.',difficulty:'Training',training:true,time:Infinity,w:900,h:620,spawn:[430,480],exit:[450,130],
+ rooms:[[45,45,405,530,'WORKSHOP','wood'],[450,45,405,530,'WRAPPING','wood']],
+ walls:[],
+ furniture:[rect(60,60,200,45,'shelf'),rect(640,60,200,45,'shelf'),rect(70,470,96,84,'tree'),rect(735,470,96,84,'tree'),rect(60,200,90,75,'gift'),rect(750,200,90,75,'gift')],
+ tasks:[task('practice1',450,300,'Practice marker','Hold until the meter fills.','practice',2.5),task('practice2',290,300,'Practice marker','Hold until the meter fills.','practice',2.5),task('practice3',610,300,'Practice marker','Hold until the meter fills.','practice',2.5),task('practice4',210,400,'Practice marker','Hold until the meter fills.','practice',2.5)],
+ pets:[]}
+];
+export const trainingIndex=missions.findIndex(m=>m.training);
+export const trainingSteps=[
+ {id:'move',title:'Move around',text:'Go forward, back, left and right.'},
+ {id:'look',title:'Look around',text:'Turn to see the room.'},
+ {id:'crouch',title:'Sneak',text:'Hold crouch while you move. Pets notice you less.'},
+ {id:'view',title:'Switch camera',text:'Change between first person and over the shoulder.'},
+ {id:'act',title:'Hold to interact',text:'Walk to a golden marker, then hold until the meter fills.'},
+ {id:'cycle',title:'Change gadget',text:'Pick a different gadget.'},
+ {id:'gadget',title:'Use a gadget',text:'Set off the gadget you picked.'}
 ];
 export function solids(m){return [...m.walls,...m.furniture]}
